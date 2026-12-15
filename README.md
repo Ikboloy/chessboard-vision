@@ -22,4 +22,21 @@ In a Python 3.12 virtual environment run **pip install -r requirements.txt** the
 | Whole-square standard deviation > 22, threshold fitted on training set | 80.50% |
 | PyTorch MLP, 17 → 12 ReLU → 1 logit, 20 epochs | 85.08% |
 
-Inputs: whole-square and sixteen 4×4 block standard deviations divided by 32. These results measure synthetic classification only, excluding corner selection and camera effects. Tall pieces obscure other squares in the real sample. No real-world accuracy estimate or piece identity prediction. For future evaluation, group all photos of the same position in one split and independently verify labels.
+Inputs: whole-square and sixteen 4×4 block standard deviations divided by 32. These results measure synthetic classification only, excluding corner selection and camera effects. Tall pieces obscure other squares in the real sample. These occupancy scores do not measure piece identity. For future evaluation, group all photos of the same position in one split and independently verify labels.
+
+## Real-photo piece classification
+Run **npm ci**, **pip install -r requirements.txt**, then **python pieces.py serve** instead of the static server. Visit http://127.0.0.1:8000. After marking board corners (already set on sample), click the upper left and lower right of a tight box around ONE upright piece. Only the crop goes to the local Python process. The CNN always chooses one of 12 color/type combinations; it cannot detect empty boxes or locate pieces automatically. The grid and JSON export remain occupancy-only.
+
+### Reproduction
+Source: [Francesco/chess-pieces-mjzgj](https://huggingface.co/datasets/Francesco/chess-pieces-mjzgj), real photographs with annotated bounding boxes. Run **python fetch_photos.py** (pinned revision and SHA-256 checks), then **python pieces.py train**. This replaces pieces.b64 (little-endian float32 parameters encoded as base64). The images are not bundled.
+
+Train: 202 photos, 2,107 labeled crops, excluding one color-unspecified bishop. PyTorch CNN, RGB 24×32, random horizontal flips, weighted cross entropy, Adam, 22 epochs, seed 42. From 58 test photos, exclude any with the same sorted list of category IDs as a training photo. This conservative filter also drops distinct positions with identical material. Eight photos remain (four material groups); crops within each photo are correlated.
+
+| Task on annotated boxes | Correct / 107 | Accuracy |
+|---|---:|---:|
+| Training majority class | 24 | 22.4% |
+| Type and color | 99 | 92.5% |
+| Type alone | 100 | 93.5% |
+| Color alone | 106 | 99.1% |
+
+These results are conditional on correct boxes and a small test set. They do not measure whole-board recognition. In a browser check on sample.jpg, the dark rook near (321,201)–(344,241) was misclassified as a black knight. More camera angles and independent chess sets are needed to assess generalization.

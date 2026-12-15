@@ -34,7 +34,12 @@ function predict(img,points,[W,B,[V],[bias]]){
 function App({weights}){
   const canvas=useRef(), [photo,setPhoto]=useState(null), [points,setPoints]=useState([]);
   const [cells,setCells]=useState([]),[error,setError]=useState('');
+  const [piece,setPiece]=useState(''), start=useRef(null), request=useRef(0);
+  function resetPiece(){
+    request.current++; start.current=null; setPiece('');
+  }
   async function load(file){
+    resetPiece();
     try{
       const bitmap=await createImageBitmap(file||await (await fetch('sample.jpg')).blob());
       setPhoto(bitmap);setPoints(file?[]:sample);setError('');
@@ -60,8 +65,35 @@ function App({weights}){
     for(const [x,y] of points)ctx.strokeRect(x-4,y-4,8,8);
   },[photo,points]);
   function click(e){
-    if(!photo||points.length===4)return;
+    if(!photo)return;
     const rect=canvas.current.getBoundingClientRect();
+    if(points.length===4){
+      const x=Math.floor((e.clientX-rect.left)*photo.width/rect.width);
+      const y=Math.floor((e.clientY-rect.top)*photo.height/rect.height);
+      if(!start.current){
+        request.current++;
+        start.current=[x,y];setPiece('Click bottom right of the same piece.');return;
+      }
+      const [a,b]=start.current;
+      start.current=null;
+      if(x<=a||y<=b){setPiece('Invalid box. Start again at top left.');return;}
+      const id=++request.current;
+      const crop=document.createElement('canvas');
+      crop.width=x-a;crop.height=y-b;
+      crop.getContext('2d').drawImage(photo,-a,-b);
+      setPiece('Classifying…');
+      crop.toBlob(async body=>{
+        try{
+          const res=await fetch('/piece',{method:'POST',body});
+          if(!res.ok)throw Error();
+          const label=await res.text();
+          if(id===request.current)setPiece('Prediction: '+label);
+        }catch{
+          if(id===request.current)setPiece('Use python pieces.py serve and try a smaller crop.');
+        }
+      });
+      return;
+    }
     setPoints([...points,[(e.clientX-rect.left)*photo.width/rect.width,(e.clientY-rect.top)*photo.height/rect.height]]);
   }
   return h(React.Fragment,null,
@@ -69,10 +101,10 @@ function App({weights}){
     h('h1',null,'Chessboard Vision'),
     h('p',null,'Upload a photo and mark the playing area clockwise from top left. Photos stay in this browser.'),
     h('input',{type:'file',accept:'image/*',onChange:e=>e.target.files[0]&&load(e.target.files[0])}),
-    h('button',{onClick:()=>setPoints([])},'Reset corners'),
+    h('button',{onClick:()=>{resetPiece();setPoints([])}},'Reset corners'),
     h('p',{role:'alert'},error),
     h('section',null,h('div',null,h('canvas',{ref:canvas,onClick:click}),
-      h('p',null,['Mark top left','Mark top right','Mark bottom right','Mark bottom left',cells.length?'Four corners selected':'Invalid corners. Reset and retry.'][points.length])),
+      h('p',null,['Mark top left','Mark top right','Mark bottom right','Mark bottom left',cells.length?'Identify one piece: click its top left, then bottom right.':'Invalid corners. Reset and retry.'][points.length]),h('strong',{role:'status'},piece)),
     cells.length>0&&h('div',null,
       h('article',null,cells.map((v,i)=>h('button',{key:i,'aria-label':'Square '+(i+1),'aria-pressed':!!v,
         style:{background:(i+(i>>3))%2?'#83aa9f':'#efebd8'},
