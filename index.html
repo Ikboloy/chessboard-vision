@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chessboard Vision</title>
+<style>
+body{background:#102225;color:#eff8ef;font:16px system-ui;margin:5vw auto;padding:0 4vw;max-width:1120px}
+h1{font-size:clamp(32px,5vw,64px);letter-spacing:-.05em;margin:12px 0}
+small,a{color:#acdcca}button,input::file-selector-button,a{background:#afeacc;color:#12332d;border:none;padding:10px 14px;border-radius:7px;font-weight:bold;cursor:pointer;text-decoration:none}
+section{display:grid;grid-template-columns:1.5fr 1fr;gap:28px;margin-top:24px}
+canvas{width:100%;cursor:crosshair}article{display:grid;grid-template-columns:repeat(8,1fr)}
+article button{border-radius:0;aspect-ratio:1;padding:0;font-size:22px;color:#172825}
+@media(max-width:700px){section{grid-template-columns:1fr}}
+</style>
+<main id="app">Loading model…</main>
+<script src="node_modules/react/umd/react.production.min.js"></script>
+<script src="node_modules/react-dom/umd/react-dom.production.min.js"></script>
+<script src="app.js"></script></html>
