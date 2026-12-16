@@ -109,3 +109,23 @@ Paired evaluation uses the same 107 pieces from eight held-out photos. PIL appli
 | One-pixel offsets | 806/856 | 803/856 |
 
 Offset label changes fell from 10 to 5. The separate wooden rook improved from 6/9 to 8/9, including the one-pixel upward shift. Clean and brightness-only accuracy declined slightly. These correlated synthetic variants do not measure new camera viewpoints or real overlapping pieces. Extra training epochs also affect the comparison.
+
+## Transfer learning comparison
+
+Run with Python 3.12 on CPU from the repository root:
+
+    pip install -r requirements-transfer.txt
+    python fetch_photos.py
+    python transfer.py
+
+Torchvision downloads ImageNet-1K V1 weights on first use. Both frozen encoders replace their original classifiers with L2 normalization and a new 12-class linear head. Train only the head on 2,107 crops for 35 epochs (AdamW, lr 0.02, batch 128, inverse square-root frequency weights, seed 42). No test-driven checkpoint selection. The deployed CNN retains its previous augmentation training. This compares pipelines, not architectures under identical training.
+
+All models receive the same 24×32 crops from 8 test photos (107 annotated pieces). The encoders upsample to 128×128 and apply ImageNet normalization internally; resizing cannot restore detail. Joint accuracy requires correct type and color. Macro F1 weights all 12 classes equally. Timings are median single-crop CPU forward passes, 2 PyTorch threads, 10 warm-ups then 100 runs, excluding file decoding and crop creation. Hardware and load affect timings.
+
+| Model | Correct | Accuracy | Macro F1 | Parameters | CPU ms |
+|---|---:|---:|---:|---:|---:|
+| Current CNN | 101/107 | 94.39% | 0.9412 | 10,328 | 0.1913 |
+| ResNet18 | 104/107 | 97.20% | 0.9554 | 11,182,668 | 9.4234 |
+| MobileNetV3-Small | 102/107 | 95.33% | 0.9285 | 933,932 | 3.3582 |
+
+[Recorded confusion matrices](transfer_results.json) use true labels by row and predictions by column. ResNet18 gained three correct pieces at about 49× the latency. The app keeps the small CNN. The test set is small, correlated and reused across experiments; verify on new chess sets before choosing a deployment model. This experiment does not measure detection or whole-board accuracy.
