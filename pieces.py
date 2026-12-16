@@ -70,9 +70,9 @@ def train():
         print('per class correct', t[pred==t].bincount(minlength=12))
 
 
-def save_weights():
+def save_weights(path='pieces.b64'):
     data = torch.nn.utils.parameters_to_vector(net.parameters()).detach().numpy()
-    Path('pieces.b64').write_text(base64.b64encode(data.astype('<f4').tobytes()).decode())
+    Path(path).write_text(base64.b64encode(data.astype('<f4').tobytes()).decode())
 
 
 def load_weights(path):

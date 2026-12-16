@@ -41,10 +41,10 @@ Train: 202 photos, 2,107 labeled crops, excluding one color-unspecified bishop. 
 
 These results are conditional on correct boxes and a small test set. They do not measure whole-board recognition. On sample.jpg, the exact box (321,201)–(344,241) predicts a black rook, but moving it up one pixel predicts a black knight. More camera angles and independent chess sets are needed to assess generalization.
 
-## Translation robustness — current serving model
-The local server now loads the fine-tuned pieces.b64. To reproduce, install requirements, run python fetch_photos.py, then:
+## Translation robustness — previous model
+Translation-only weights are archived in translated.b64. To reproduce, install requirements, run python fetch_photos.py, then:
 
-    python augment.py
+    python train_translation.py
     python robustness.py
 
 Starting from the archived baseline.b64, fine-tune for 12 epochs (seed 73, Adam 0.00045). For each training example choose a source-image crop offset uniformly in [-2,2]², with a 25% override to the original box. Resize after cropping; retain random horizontal flips. Only training images are used for updates.
@@ -59,3 +59,27 @@ Compare each original test box with its eight immediate neighbors (including dia
 | Correct at all nine locations | 90/107 | 97/107 |
 
 The separate wooden rook still scores 6/9 for both models. Its one-pixel upward shift remains an error. This is a small paired diagnostic, not a guarantee across chess sets.
+
+## Current model: rotation, brightness and contrast
+
+The server uses pieces.b64. From the included translated.b64, run:
+
+    python fetch_photos.py
+    python augment.py
+    python stress.py
+    python robustness.py
+
+For 12 more epochs (Adam 0.00025, seed 73), keep translations and flips. On 65% of examples in expectation, also rotate in-plane within ±12° with reflected edges, adjust contrast around the channel means and multiply brightness. Each factor is independently uniform from 0.65 to 1.35. These transforms do not simulate a different camera viewpoint.
+
+Joint color and type correct on the same 107 held-out crops (8 photos). PIL evaluation uses gray corners, ±10° and factors 0.7 or 1.3. Combined tests cross all eight combinations.
+
+| Condition | Translation only | Current |
+|---|---:|---:|
+| Original | 100/107 | 102/107 |
+| Rotation | 193/214 | 196/214 |
+| Brightness | 140/214 | 194/214 |
+| Contrast | 200/214 | 202/214 |
+| Combined | 479/856 | 708/856 |
+| One-pixel offsets | 802/856 | 806/856 |
+
+One-pixel label changes fell from 14 to 10 out of 856. The separate wooden rook remains correct at 6/9 positions and misclassified one pixel up. Variants are correlated, not additional independent photos. The comparison includes extra training epochs and does not isolate causal effects of each augmentation.

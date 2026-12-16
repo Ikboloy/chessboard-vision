@@ -12,7 +12,7 @@ X,y,_ = dataset('test.parquet',groups,offsets)
 photo = Image.open('sample.jpg')
 rook = torch.stack([tensor(photo.crop((321+x,201+y,344+x,241+y))) for x,y in offsets])
 with torch.no_grad():
-    for path in ['baseline.b64','pieces.b64']:
+    for path in ['baseline.b64','translated.b64','pieces.b64']:
         load_weights(path)
         labels = net(X.flatten(0,1)).argmax(1).reshape(len(y),len(offsets))
         correct = labels == y[:,None]
