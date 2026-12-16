@@ -24,11 +24,11 @@ In a Python 3.12 virtual environment run **pip install -r requirements.txt** the
 
 Inputs: whole-square and sixteen 4×4 block standard deviations divided by 32. These results measure synthetic classification only, excluding corner selection and camera effects. Tall pieces obscure other squares in the real sample. These occupancy scores do not measure piece identity. For future evaluation, group all photos of the same position in one split and independently verify labels.
 
-## Real-photo piece classification
+## Real-photo piece classification (original benchmark)
 Run **npm ci**, **pip install -r requirements.txt**, then **python pieces.py serve** instead of the static server. Visit http://127.0.0.1:8000. After marking board corners (already set on sample), click the upper left and lower right of a tight box around ONE upright piece. Only the crop goes to the local Python process. The CNN always chooses one of 12 color/type combinations; it cannot detect empty boxes or locate pieces automatically. The grid and JSON export remain occupancy-only.
 
 ### Reproduction
-Source: [Francesco/chess-pieces-mjzgj](https://huggingface.co/datasets/Francesco/chess-pieces-mjzgj), real photographs with annotated bounding boxes. Run **python fetch_photos.py** (pinned revision and SHA-256 checks), then **python pieces.py train**. This replaces pieces.b64 (little-endian float32 parameters encoded as base64). The images are not bundled.
+Source: [Francesco/chess-pieces-mjzgj](https://huggingface.co/datasets/Francesco/chess-pieces-mjzgj), real photographs with annotated bounding boxes. Run **python fetch_photos.py** (pinned revision and SHA-256 checks), then **python pieces.py train** to reproduce the original model only. This replaces pieces.b64 (little-endian float32 parameters encoded as base64). The images are not bundled.
 
 Train: 202 photos, 2,107 labeled crops, excluding one color-unspecified bishop. PyTorch CNN, RGB 24×32, random horizontal flips, weighted cross entropy, Adam, 22 epochs, seed 42. From 58 test photos, exclude any with the same sorted list of category IDs as a training photo. This conservative filter also drops distinct positions with identical material. Eight photos remain (four material groups); crops within each photo are correlated.
 
@@ -39,4 +39,23 @@ Train: 202 photos, 2,107 labeled crops, excluding one color-unspecified bishop. 
 | Type alone | 100 | 93.5% |
 | Color alone | 106 | 99.1% |
 
-These results are conditional on correct boxes and a small test set. They do not measure whole-board recognition. In a browser check on sample.jpg, the dark rook near (321,201)–(344,241) was misclassified as a black knight. More camera angles and independent chess sets are needed to assess generalization.
+These results are conditional on correct boxes and a small test set. They do not measure whole-board recognition. On sample.jpg, the exact box (321,201)–(344,241) predicts a black rook, but moving it up one pixel predicts a black knight. More camera angles and independent chess sets are needed to assess generalization.
+
+## Translation robustness — current serving model
+The local server now loads the fine-tuned pieces.b64. To reproduce, install requirements, run python fetch_photos.py, then:
+
+    python augment.py
+    python robustness.py
+
+Starting from the archived baseline.b64, fine-tune for 12 epochs (seed 73, Adam 0.00045). For each training example choose a source-image crop offset uniformly in [-2,2]², with a 25% override to the original box. Resize after cropping; retain random horizontal flips. Only training images are used for updates.
+
+Compare each original test box with its eight immediate neighbors (including diagonals). The same 107 pieces from 8 photos are reused, so 856 shifted crops are correlated, not independent samples. Correctness requires both color and type.
+
+| Metric | Original | Augmented |
+|---|---:|---:|
+| Center correct | 99/107 | 100/107 |
+| Shifted correct | 779/856 | 802/856 |
+| Prediction changed vs center (lower is better) | 33/856 | 14/856 |
+| Correct at all nine locations | 90/107 | 97/107 |
+
+The separate wooden rook still scores 6/9 for both models. Its one-pixel upward shift remains an error. This is a small paired diagnostic, not a guarantee across chess sets.

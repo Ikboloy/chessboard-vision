@@ -24,7 +24,7 @@ def tensor(photo):
     return torch.tensor(np.array(rgb)).permute(2,0,1).float()/127.5-1
 
 
-def dataset(path, exclude):
+def dataset(path, exclude, offsets=None):
     import pyarrow.parquet as pq
     xs, ys, groups = [], [], set()
     for row in pq.read_table(path).to_pylist():
@@ -36,7 +36,13 @@ def dataset(path, exclude):
         img = Image.open(io.BytesIO(row['image']['bytes']))
         for (x,y,w,h), label in zip(objs['bbox'],objs['category']):
             if 2 <= label <= 13:
-                xs.append(tensor(img.crop((x,y,x+w,y+h))))
+                if offsets is None:
+                    xs.append(tensor(img.crop((x,y,x+w,y+h))))
+                else:
+                    # Translate the box before resizing: use real neighboring pixels.
+                    xs.append(torch.stack([
+                        tensor(img.crop((x+dx,y+dy,x+w+dx,y+h+dy)))
+                        for dx,dy in offsets]))
                 ys.append(label-2)
     return torch.stack(xs), torch.tensor(ys), groups
 
@@ -69,11 +75,15 @@ def save_weights():
     Path('pieces.b64').write_text(base64.b64encode(data.astype('<f4').tobytes()).decode())
 
 
-def serve():
-    from http.server import SimpleHTTPRequestHandler, HTTPServer
-    data = np.frombuffer(base64.b64decode(Path('pieces.b64').read_bytes()),dtype='<f4')
+def load_weights(path):
+    data = np.frombuffer(base64.b64decode(Path(path).read_bytes()),dtype='<f4')
     torch.nn.utils.vector_to_parameters(torch.tensor(data),net.parameters())
     net.eval()
+
+
+def serve():
+    from http.server import SimpleHTTPRequestHandler, HTTPServer
+    load_weights('pieces.b64')
 
     class Handler(SimpleHTTPRequestHandler):
         @torch.no_grad()
