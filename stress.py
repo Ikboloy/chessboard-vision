@@ -28,7 +28,7 @@ with torch.no_grad():
         batch = torch.stack([variant(x,*args) for args in configs for x in X])
         target = y.repeat(len(configs))
         counts = []
-        for file in ('translated.b64','pieces.b64'):
+        for file in ('lighting.b64','pieces.b64'):
             load_weights(file)
             pred = torch.cat([net(chunk).argmax(1) for chunk in batch.split(128)])
             counts.append((pred==target).sum().item())

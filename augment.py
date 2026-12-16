@@ -24,4 +24,4 @@ for epoch in range(12):
         opt.zero_grad()
         loss.backward()
         opt.step()
-save_weights()
+save_weights("lighting.b64")

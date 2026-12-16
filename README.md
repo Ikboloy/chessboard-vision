@@ -60,9 +60,9 @@ Compare each original test box with its eight immediate neighbors (including dia
 
 The separate wooden rook still scores 6/9 for both models. Its one-pixel upward shift remains an error. This is a small paired diagnostic, not a guarantee across chess sets.
 
-## Current model: rotation, brightness and contrast
+## Previous model: rotation, brightness and contrast
 
-The server uses pieces.b64. From the included translated.b64, run:
+Archived as lighting.b64. From the included translated.b64, run:
 
     python fetch_photos.py
     python augment.py
@@ -83,3 +83,29 @@ Joint color and type correct on the same 107 held-out crops (8 photos). PIL eval
 | One-pixel offsets | 802/856 | 806/856 |
 
 One-pixel label changes fell from 14 to 10 out of 856. The separate wooden rook remains correct at 6/9 positions and misclassified one pixel up. Variants are correlated, not additional independent photos. The comparison includes extra training epochs and does not isolate causal effects of each augmentation.
+
+## Current model: perspective and partial occlusion
+
+The local server loads the new pieces.b64. To reproduce from the included lighting.b64, install requirements and run:
+
+    python fetch_photos.py
+    python train_geometry.py
+    python geometry_test.py
+    python stress.py
+    python robustness.py
+
+The three comparisons now print lighting.b64 followed by pieces.b64. Earlier tables are historical. Training uses 16 additional epochs (seed 104, Adam 0.00025) on 2,107 training boxes. It retains translation, mirror and lighting transforms. Independently apply a centered inverse homography with probability 0.5 (projective coefficients uniform ±0.13, reflected borders) and a random solid-color rectangle with probability 0.4 (18–44% of each dimension).
+
+Paired evaluation uses the same 107 pieces from eight held-out photos. PIL applies four axial homographies (±0.12, gray borders), four fixed 8×10-pixel masks on 24×32 crops, and all 16 pairings. Counts require both color and type correct.
+
+| Condition | Previous | Current |
+|---|---:|---:|
+| Perspective | 383/428 | 390/428 |
+| Occlusion | 301/428 | 339/428 |
+| Both | 1084/1712 | 1244/1712 |
+| Unmodified | 102/107 | 101/107 |
+| Brightness alone | 194/214 | 191/214 |
+| Rotation + brightness + contrast | 708/856 | 747/856 |
+| One-pixel offsets | 806/856 | 803/856 |
+
+Offset label changes fell from 10 to 5. The separate wooden rook improved from 6/9 to 8/9, including the one-pixel upward shift. Clean and brightness-only accuracy declined slightly. These correlated synthetic variants do not measure new camera viewpoints or real overlapping pieces. Extra training epochs also affect the comparison.
