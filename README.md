@@ -129,3 +129,9 @@ All models receive the same 24×32 crops from 8 test photos (107 annotated piece
 | MobileNetV3-Small | 102/107 | 95.33% | 0.9285 | 933,932 | 3.3582 |
 
 [Recorded confusion matrices](transfer_results.json) use true labels by row and predictions by column. ResNet18 gained three correct pieces at about 49× the latency. The app keeps the small CNN. The test set is small, correlated and reused across experiments; verify on new chess sets before choosing a deployment model. This experiment does not measure detection or whole-board accuracy.
+
+### Check the recorded results without retraining
+
+Run `python audit_transfer.py` with Python 3 from the repository root. No packages or downloads are required. The [audit](audit_transfer.py) checks class supports, correct counts and macro F1 against the saved matrices and prints per-class recall and F1. It cannot verify photo identities or CPU timings.
+
+On black bishops the CNN scored 12/16 versus 15/16 for each transfer model. On white queens it scored 4/4 versus 3/4 for ResNet18 and 2/4 for MobileNetV3-Small. Only one black queen was tested. Read the counts alongside percentages.
